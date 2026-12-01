@@ -1,0 +1,10 @@
+[user_model_config]
+[user_model_config.matcher]
+name = ""
+source = ""
+[user_model_config.vision]
+name = ""
+source = ""
+[user_model_config.note_generation]
+name = ""
+source = ""
