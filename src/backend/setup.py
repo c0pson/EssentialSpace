@@ -1,6 +1,12 @@
 from backend.agents.models import Models, Model, SOURCE
+from backend.config import ConfigParser
+
+from collections.abc import Callable
+from enum import StrEnum
 
 from huggingface_hub import snapshot_download
+import ollama
+import shutil
 import subprocess
 import platform
 import glob
@@ -130,41 +136,155 @@ class ConfigurationDetector:
         }
 
 
-class ModelSetup:
-    def __init__(self, models: Models):
-        self.setup_all_models(models)
+class OllamaState(StrEnum):
+    READY = "ready"
+    NOT_INSTALLED = "not_installed"
+    NOT_RUNNING = "not_running"
 
-    def setup_all_models(self, models: Models):
-        for model in models:
+
+def ollama_state() -> OllamaState:
+    try:
+        ollama.list()
+        return OllamaState.READY
+    except Exception:  # httpx ConnectError and friends
+        return OllamaState.NOT_RUNNING if shutil.which("ollama") else OllamaState.NOT_INSTALLED
+
+
+def ollama_install_commands() -> list[tuple[str, str]]:
+    """(what it does, terminal command) to install and start Ollama on this platform."""
+    if sys.platform == "win32":
+        return [("Install Ollama", "winget install Ollama.Ollama"),
+                ("Start it (or open the Ollama app)", "ollama serve")]
+    if sys.platform == "darwin":
+        return [("Install Ollama", "brew install ollama"),
+                ("Start it (or open the Ollama app)", "ollama serve")]
+    return [("Install Ollama", "curl -fsSL https://ollama.com/install.sh | sh"),
+            ("Start it", "systemctl start ollama")]
+
+
+OLLAMA_DOWNLOAD_URL = "https://ollama.com/download"
+
+
+def ollama_version() -> str | None:
+    """The running Ollama server's version, e.g. "0.24.0" (None if unreachable)."""
+    import json
+    import os
+    import urllib.request
+    host = os.environ.get("OLLAMA_HOST", "127.0.0.1:11434")
+    host = host if host.startswith("http") else f"http://{host}"
+    try:
+        with urllib.request.urlopen(f"{host.rstrip('/')}/api/version", timeout=3) as response:
+            return json.load(response).get("version")
+    except Exception:
+        return None
+
+
+def model_url(model: Model) -> str:
+    match model.source:
+        case SOURCE.OLLAMA: return f"https://ollama.com/library/{model.name}"
+        case SOURCE.HUGGING_FACE: return f"https://huggingface.co/{model.name}"
+    return ""
+
+
+Reporter = Callable[[str, str], None]
+
+
+def _print_reporter(message: str, detail: str) -> None:
+    print(f"\r{message} {detail}".ljust(80), end="" if detail else "\n", flush=True)
+
+
+class ModelSetup:
+    def __init__(self, models: Models, report: Reporter = _print_reporter):
+        self.models = models
+        self.report = report
+
+    def run(self) -> None:
+        """Download whatever is missing; raises RuntimeError with a readable message on failure."""
+        self.report("Checking models…", "")
+        for model in self.models:
+            if self.is_available(model):
+                continue
             if not self.pull_model(model):
-                raise RuntimeError("Could not find and/or pull the {model}.")
+                raise RuntimeError(f"Could not download {model.name} ({model.source}).")
+        self.report("All models are ready.", "")
+
+    def missing(self) -> list[Model]:
+        return [model for model in self.models if not self.is_available(model)]
+
+    def is_available(self, model: Model) -> bool:
+        match model.source:
+            case SOURCE.OLLAMA:
+                if ollama_state() is not OllamaState.READY:
+                    return False
+                try:
+                    ollama.show(model.name)
+                    return True
+                except ollama.ResponseError:
+                    return False
+            case SOURCE.HUGGING_FACE:
+                try:
+                    snapshot_download(model.name, local_files_only=True)
+                    return True
+                except Exception:
+                    return False
+        return False
 
     def pull_model(self, model: Model) -> bool:
         match model.source:
             case SOURCE.OLLAMA: return self.ensure_ollama_model(model.name)
-            case SOURCE.HUGGING_FACE: return self.ensure_pip(model.name)
+            case SOURCE.HUGGING_FACE: return self.ensure_hf_model(model.name)
+        return False
+
+    @staticmethod
+    def ensure_ollama_running() -> None:
+        state = ollama_state()
+        if state is OllamaState.NOT_INSTALLED:
+            raise RuntimeError(f"Ollama is not installed. Install it from {OLLAMA_DOWNLOAD_URL}.")
+        if state is OllamaState.NOT_RUNNING:
+            raise RuntimeError("Ollama is installed but not running. Start it with `ollama serve`.")
 
     def ensure_ollama_model(self, name: str) -> bool:
-        if subprocess.run(["ollama", "show", name], capture_output=True).returncode == 0:
-            return True
+        self.ensure_ollama_running()
+        message = f"Downloading {name}…"
+        self.report(message, "")
         try:
-            subprocess.run(["ollama", "pull", name], check=True, timeout=3600)
+            for progress in ollama.pull(name, stream=True):
+                if progress.total and progress.completed:
+                    self.report(message, f"{progress.completed / 1e9:.1f} of {progress.total / 1e9:.1f} GB")
             return True
-        except (CalledProcessError, TimeoutExpired, FileNotFoundError):
-            return False
-
-    def ensure_pip(self, *packages: str) -> bool:
-        try:
-            subprocess.run([sys.executable, "-m", "pip", "install", *packages], check=True)
-            return True
-        except (CalledProcessError, TimeoutExpired):
-            return False
+        except ollama.ResponseError as error:
+            # Pass Ollama's own reason on (e.g. "requires a newer version of Ollama"), not just "failed".
+            reason = " ".join(error.error.split())
+            if "newer version" in reason:
+                version = ollama_version()
+                raise RuntimeError(
+                    f"{name} needs a newer Ollama than the one running"
+                    f"{f' ({version})' if version else ''}. Update Ollama from {OLLAMA_DOWNLOAD_URL}, "
+                    "or start the newer Ollama you already have."
+                ) from error
+            raise RuntimeError(f"Ollama couldn't download {name}: {reason}") from error
 
     def ensure_hf_model(self, repo_id: str) -> bool:
-        if not self.ensure_pip("huggingface_hub"):
-            return False
+        self.report(f"Downloading {repo_id}…", "This one takes a while")
         try:
             snapshot_download(repo_id)
             return True
-        except Exception:
+        except Exception as error:
+            self.report(f"Failed to download {repo_id}", str(error))
             return False
+
+
+def configured_models(config_parser: ConfigParser | None = None) -> Models:
+    return Models.from_config((config_parser or ConfigParser()).get_models())
+
+
+def ensure_models(config_parser: ConfigParser | None = None) -> None:
+    ModelSetup(configured_models(config_parser)).run()
+
+
+def main():
+    ensure_models()
+
+
+if __name__ == "__main__":
+    main()

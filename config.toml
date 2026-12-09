@@ -1,10 +1,14 @@
 [user_model_config]
 [user_model_config.matcher]
-name = ""
-source = ""
+name = "jinaai/jina-clip-v2"
+source = "hugging_face"
+backend = "jina"
 [user_model_config.vision]
-name = ""
-source = ""
+name = "qwen3-vl:2b-instruct"
+source = "ollama"
 [user_model_config.note_generation]
-name = ""
-source = ""
+name = "qwen3:4b-instruct-2507-q4_K_M"
+source = "ollama"
+[user_model_config.tagger]
+name = "qwen3:4b-instruct-2507-q4_K_M"
+source = "ollama"

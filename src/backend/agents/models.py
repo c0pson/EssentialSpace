@@ -1,4 +1,5 @@
-from dataclasses import dataclass
+from collections.abc import Iterator
+from dataclasses import dataclass, fields
 from enum import StrEnum
 
 class SOURCE(StrEnum):
@@ -13,6 +14,7 @@ class MODEL(StrEnum):
     MATCHER = "matcher"
     VISION = "vision"
     NOTE_GENERATION = "note_generation"
+    TAGGER = "tagger"
 
 @dataclass(frozen=True)
 class Model:
@@ -21,6 +23,17 @@ class Model:
 
 @dataclass(frozen=True)
 class Models:
-    image: Model
-    image_text_context: Model
-    notes: Model
+    matcher: Model
+    vision: Model
+    note_generation: Model
+    tagger: Model
+
+    def __iter__(self) -> Iterator[Model]:
+        return (getattr(self, field.name) for field in fields(self))
+
+    @classmethod
+    def from_config(cls, model_specs: dict) -> "Models":
+        return cls(**{
+            key: Model(name=model_specs[key]["name"], source=SOURCE(model_specs[key]["source"]))
+            for key in MODEL
+        })

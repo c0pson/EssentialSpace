@@ -1,3 +1,5 @@
+from collections.abc import Callable
+from typing import Any
 from abc import ABC, abstractmethod
 
 class Agent(ABC):
@@ -5,4 +7,6 @@ class Agent(ABC):
         super().__init__()
 
     @abstractmethod
-    def generate(self, prompt: str) -> str: ...
+    def generate(self, prompt: str, images: list[bytes] | None = None,
+                 tools: list[Callable[..., Any]] | None = None,
+                 call_first: list[Callable[..., Any]] | None = None) -> str: ...

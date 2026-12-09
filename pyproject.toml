@@ -1,0 +1,42 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "essential-space"
+version = "0.1.0"
+description = "EssentialSpace"
+requires-python = ">=3.11"
+dependencies = [
+    # On Linux, prefer the distribution's PySide6 (e.g. Fedora's python3-pyside6) in a venv made with
+    # --system-site-packages: it uses the desktop's own Qt, so the global theme (style, colours,
+    # fonts, icons) applies. The pip wheel lacks the desktop's style plugins and falls back to Fusion.
+    "PySide6",
+    "notify-py",
+    "mss",
+    "jeepney; sys_platform == 'linux'",  # D-Bus: Wayland screenshot portal, KDE global shortcut
+    "ollama",
+    "transformers",
+    "torch",
+    "pillow",
+    "huggingface-hub",
+    # imported by jina-clip-v2's remote model code
+    "requests",
+    "einops",
+    "timm",
+    "torchvision",
+    "safetensors",
+]
+
+# src/ is the import root: `backend` and `frontend` are the top-level packages.
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[project.scripts]
+essential-space = "frontend.qt.app:main"               # the app (also: essential-space --help)
+essential-space-capture = "backend.on_invoke:main"     # screenshot + note: what the global shortcut runs
+essential-space-setup = "backend.setup:main"           # download the models from a terminal
+essential-space-app = "frontend.qt.app:main"           # old name of essential-space, kept as an alias
+
+[tool.setuptools.package-data]
+"frontend.assets" = ["*.png", "*.ico"]
