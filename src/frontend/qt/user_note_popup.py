@@ -10,16 +10,28 @@ from PySide6.QtWidgets import (
     QLineEdit,
     QPushButton,
 )
-from PySide6.QtGui import QPixmap
+from PySide6.QtGui import QImage, QPixmap
 from PySide6.QtCore import Qt
-
-from PIL import ImageQt
 
 from frontend.qt.resources import app_icon
 
 
+def _to_pixmap(image) -> QPixmap:
+    """PIL RGB image -> QPixmap, straight from its bytes (faster than PIL.ImageQt)."""
+    rgb = image.convert("RGB")
+    width, height = rgb.size
+    qimage = QImage(rgb.tobytes(), width, height, width * 3, QImage.Format.Format_RGB888)
+    return QPixmap.fromImage(qimage)  # copies the pixels, so the bytes may go
+
+
 class UserNotePopup(QMainWindow):
-    def __init__(self, screenshot):
+    """Asks for a note about a screenshot.
+
+    Can be built before the screenshot exists (pass None) so the widgets are ready
+    while the capture runs; then call show_screenshot() to fill it in and open it.
+    """
+
+    def __init__(self, screenshot=None):
         super().__init__()
         self.setWindowTitle("EssentialSpace")
 
@@ -28,7 +40,7 @@ class UserNotePopup(QMainWindow):
         central = QWidget()
         layout = QVBoxLayout(central)
 
-        self._pixmap = QPixmap.fromImage(ImageQt.ImageQt(screenshot))
+        self._pixmap = QPixmap()
 
         self.label = QLabel()
         self.label.setAlignment(Qt.AlignmentFlag.AlignCenter)
@@ -49,7 +61,13 @@ class UserNotePopup(QMainWindow):
         self.setCentralWidget(central)
 
         self.input.setFocus()
+        if screenshot is not None:
+            self.show_screenshot(screenshot)
+
+    def show_screenshot(self, screenshot) -> None:
+        self._pixmap = _to_pixmap(screenshot)
         self.showMaximized()
+        self._rescale()
 
     def _rescale(self) -> None:
         if self._pixmap.isNull():
@@ -77,9 +95,15 @@ class UserNotePopup(QMainWindow):
             super().keyPressEvent(event)
 
 
-def ask_for_note(screenshot) -> str | None:
+def ask_for_note(screenshot, window: UserNotePopup | None = None) -> str | None:
+    """Show the popup for screenshot and wait for the note (None if dismissed).
+
+    window: a popup built ahead of time (UserNotePopup(None)); one is made if omitted.
+    """
     app = QApplication.instance() or QApplication(argv)
     app.setWindowIcon(app_icon())  # type: ignore[attr-defined]
-    window = UserNotePopup(screenshot)
+    if window is None:
+        window = UserNotePopup()
+    window.show_screenshot(screenshot)
     app.exec()
     return window.note
