@@ -66,7 +66,7 @@ bind in the Shortcuts app.
 | Windows | Shortcut key on the Start Menu entry |
 | Others (macOS, Sway, Hyprland…) | The app shows the command to bind yourself |
 
-The shortcut runs `essential-space-capture` directly, so it works while the app is closed.
+The shortcut runs `essential-space-capture` directly, so it works even while the app is closed.
 
 ## Where your data lives
 
