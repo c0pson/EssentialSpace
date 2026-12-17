@@ -71,6 +71,12 @@ def _l2_normalize(emb: torch.Tensor) -> torch.Tensor:
     return emb / emb.norm(dim=-1, keepdim=True)
 
 
+def _features(output) -> torch.Tensor:
+    """get_*_features returns the projected embedding: a tensor before transformers 5, after it an
+    output object holding it in pooler_output."""
+    return output if isinstance(output, torch.Tensor) else output.pooler_output
+
+
 class Backend(ABC):
     def __init__(self, model_name: str, device: str):
         self.model_name = model_name
@@ -94,14 +100,14 @@ class ClipBackend(Backend):
     @torch.no_grad()
     def embed_image(self, image: Image.Image) -> torch.Tensor:
         inputs = self.processor(images=image, return_tensors="pt").to(self.device)
-        return _l2_normalize(self.model.get_image_features(**inputs))
+        return _l2_normalize(_features(self.model.get_image_features(**inputs)))
 
     @torch.no_grad()
     def embed_text(self, text: str) -> torch.Tensor:
         inputs = self.processor(
             text=[text], return_tensors="pt", padding=True, truncation=True
         ).to(self.device)  # CLIP caps text at 77 tokens
-        return _l2_normalize(self.model.get_text_features(**inputs))
+        return _l2_normalize(_features(self.model.get_text_features(**inputs)))
 
 
 class JinaBackend(Backend):

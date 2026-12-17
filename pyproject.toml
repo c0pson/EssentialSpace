@@ -11,7 +11,9 @@ dependencies = [
     # On Linux, prefer the distribution's PySide6 (e.g. Fedora's python3-pyside6) in a venv made with
     # --system-site-packages: it uses the desktop's own Qt, so the global theme (style, colours,
     # fonts, icons) applies. The pip wheel lacks the desktop's style plugins and falls back to Fusion.
-    "PySide6",
+    # So on Linux it isn't a dependency (uv would install the wheel over the system one); a system
+    # without the distribution package installs the wheel with the [pyside6] extra.
+    "PySide6; sys_platform != 'linux'",
     "notify-py",
     "mss",
     "jeepney; sys_platform == 'linux'",  # D-Bus: Wayland screenshot portal, KDE global shortcut
@@ -31,6 +33,10 @@ dependencies = [
 # src/ is the import root: `backend` and `frontend` are the top-level packages.
 [tool.setuptools.packages.find]
 where = ["src"]
+
+[project.optional-dependencies]
+pyside6 = ["PySide6"]  # Linux without a distribution PySide6 package: the PyPI wheel (Fusion style)
+eval = ["matplotlib", "psutil"]  # the benchmarks in eval/ (charts, machine load sampling)
 
 [project.scripts]
 essential-space = "frontend.qt.app:main"               # the app (also: essential-space --help)

@@ -22,7 +22,9 @@ essential-space
 
 `--system-site-packages` lets the app use your distribution's PySide6, which is built
 against the desktop's own Qt, so the app follows your global theme (style, colours, fonts,
-icons) like any other app. The PySide6 from PyPI can't load the desktop's style.
+icons) like any other app. The PySide6 from PyPI can't load the desktop's style, so on Linux
+the app doesn't depend on it. If your distribution has no PySide6 package, install the PyPI
+one with the app: `pipx install "/path/to/EssentialSpace[pyside6]"`.
 
 The first launch:
 
@@ -33,9 +35,25 @@ The first launch:
 
 From then on, start it from the application menu like any other app.
 
-> **GPU:** pipx installs PyTorch from PyPI. For an AMD GPU, swap in a ROCm build with
-> `pipx runpip essential-space install torch torchvision --index-url <ROCm index URL>`, taking
-> the URL from the selector on [pytorch.org](https://pytorch.org/get-started/locally/).
+> **GPU:** pipx installs PyTorch from PyPI, which runs on NVIDIA or the CPU. For an AMD GPU,
+> install with a ROCm build instead. pipx saves these options, so `pipx reinstall` keeps it:
+>
+> ```sh
+> pipx install --force --system-site-packages \
+>   --pip-args="--index-url <ROCm index URL> --extra-index-url https://pypi.org/simple/ --index-strategy unsafe-best-match" \
+>   --preinstall "torch[device-gfx…]" --preinstall "torchvision[device-gfx…]" /path/to/EssentialSpace
+> ```
+>
+> For RX 9000 cards, use AMD's index `https://nightly.repo.amd.com/rocm/whl-next/` with
+> your card's target (`gfx1200` for the RX 9060). Otherwise take the ROCm index URL from the
+> selector on [pytorch.org](https://pytorch.org/get-started/locally/) and preinstall plain
+> `torch` and `torchvision`.
+>
+> `--index-strategy unsafe-best-match` makes pipx's uv backend (its default when `uv` is
+> installed) take the newest build from either index, as pip does; without it uv takes
+> PyTorch from PyPI. If `pipx environment` shows `PIPX_RESOLVED_BACKEND=pip`, leave that
+> option out. The wheels are several GB; if `/tmp` is too small, prefix the command with
+> `TMPDIR=~/pip-tmp`.
 
 ### Windows and macOS
 

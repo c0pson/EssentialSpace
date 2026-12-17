@@ -1,0 +1,78 @@
+{
+  "meta": {
+    "dataset": "eval/data/synthetic",
+    "images": 3,
+    "resolution": "1920x1080",
+    "machine": "AMD Ryzen 5 7500F 6-Core Processor (12 threads), 31 GB RAM, AMD Radeon RX 9060 XT",
+    "models": {
+      "matcher": "jinaai/jina-clip-v2",
+      "vision": "qwen3-vl:2b-instruct",
+      "note_generation": "llama3.2:latest",
+      "tagger": "llama3.2:latest"
+    }
+  },
+  "profiles": [
+    {
+      "profile": "balanced",
+      "images_warm": 2,
+      "matcher_load_s": 15.689373562999663,
+      "cold_total_s": 12.443573723999634,
+      "warm_total_mean_s": 4.540153407500156,
+      "warm_total_sd_s": 0.02360353194795778,
+      "vision_mean_s": 2.2648146779999934,
+      "note_mean_s": 1.8419520080001348,
+      "matcher_mean_s": 0.28767699850004647,
+      "tagger_mean_s": 0.14570972299998175,
+      "vision_gen_tok_s": 155.11272502873777,
+      "vision_prompt_tok_s": 767.3952235557747,
+      "note_gen_tok_s": 115.00194706266808,
+      "note_prompt_tok_s": 4217.97034856589,
+      "gpu_busy_mean": 92.41666666666667,
+      "vram_peak_gb": 11.56268310546875,
+      "cpu_mean": 42.28333333333333,
+      "peak_rss_mb": 5517.34765625
+    },
+    {
+      "profile": "gentle",
+      "images_warm": 2,
+      "matcher_load_s": 12.333489509999708,
+      "cold_total_s": 48.597216484,
+      "warm_total_mean_s": 44.87803047149964,
+      "warm_total_sd_s": 2.253230835696679,
+      "vision_mean_s": 12.904071273999989,
+      "note_mean_s": 4.421188284999971,
+      "matcher_mean_s": 27.025771617999908,
+      "tagger_mean_s": 0.5269992944997739,
+      "vision_gen_tok_s": 48.39914758611552,
+      "vision_prompt_tok_s": 119.26024686076693,
+      "note_gen_tok_s": 34.41955302089751,
+      "note_prompt_tok_s": 1017.4804659040807,
+      "gpu_busy_mean": 12.879551820728292,
+      "vram_peak_gb": 4.198692321777344,
+      "cpu_mean": 88.88067226890757,
+      "peak_rss_mb": 5514.4375
+    }
+  ],
+  "ollama_models": {
+    "balanced": {
+      "llama3.2:latest": {
+        "size": 2491259289,
+        "size_vram": 2491259289
+      },
+      "qwen3-vl:2b-instruct": {
+        "size": 1919334481,
+        "size_vram": 1919334481
+      }
+    },
+    "gentle": {
+      "llama3.2:latest": {
+        "size": 1857845984,
+        "size_vram": 1139728711
+      },
+      "qwen3-vl:2b-instruct": {
+        "size": 1948523640,
+        "size_vram": 755247349
+      }
+    }
+  }
+}
